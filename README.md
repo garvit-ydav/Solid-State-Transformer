@@ -19,6 +19,22 @@ AC input → CHB rectifier → isolated DAB stage → grid-forming inverter → 
 
 The existing three-stage SST simulation is the starting point. The first estimation target will be a selected internal DC-link voltage. An internal current will be added as a second target if the first experiment shows that the available measurements contain enough information. The estimator will run offline first; it will not replace any signals in the SST controller or protection system.
 
+### Model files
+
+- [Detailed switching model (.slx)](models/SST_Integrated%282%29.slx): the closed-loop Simscape Electrical model with explicit switching.
+- [Averaged model package (.zip)](models/SST_AVM_Complete.zip): MATLAB source, equations, and validation scripts. The package generates `SST_Averaged.slx` from the detailed model.
+- [Model guide](docs/sst-models.md): stage-by-stage explanation, what averaging keeps and removes, and MATLAB build instructions.
+
+I use the detailed switching model when I need to see what happens within a switching cycle. The averaged model is for questions on a slower timescale: how the DC links and output filter respond to a load change, and how much of that response can be inferred from fewer measurements. It avoids simulating every switching transition, which makes repeated runs for estimation and ML more practical. It cannot reproduce switching ripple or instantaneous transformer current.
+
+### Why estimate internal states?
+
+Terminal measurements don’t necessarily tell you what is happening inside each converter cell. For example, two series cells at 610 V and 590 V can contribute the same combined voltage as two at 600 V. A normal-looking aggregate reading can therefore hide an internal imbalance. The aim is to find out which internal quantities can be estimated reliably, and which still need a direct measurement. In simulation, the actual internal quantities are logged separately as **ground truth**.
+
+### What ML adds
+
+The relationship between the available measurements and an internal voltage can change with load, modulation, and component values. An MLP can learn a nonlinear mapping from a short history of those signals without having to put every effect into a hand-derived estimator. Linear regression shows whether that extra complexity is worthwhile. An MLP cannot recover an imbalance that leaves no distinguishable trace in its inputs, and a model trained in simulation is not proof that a hardware sensor can be removed.
+
 ## 3. Dataset and inputs
 
 - Generate simulation runs in MATLAB/Simulink with different load levels, load steps, and component parameter variations. Include an unequal initial DC-link voltage case so that closely matched cells do not make the task artificially easy.
@@ -41,4 +57,4 @@ Report RMSE and MAE in volts or amperes, along with R², for each target on held
 | Train and compare models | Build the linear baseline and MLP, then run the same test cases with each sensor set. |
 | Wrap up by month-end | Summarize errors and sensor trade-offs, include example plots, and document how to reproduce the comparison. |
 
-**Current status:** The averaged SST simulation is available as a starting point. The ML dataset, trained models, and sensor-reduction results are not complete. This repository contains the project outline; no internship simulation files or data are included.
+**Current status:** The averaged SST simulation is available as a starting point. The ML dataset, trained models, and sensor-reduction results are not complete. The repo includes the detailed switching model and the averaged-model generator; no training dataset or trained model is included.
